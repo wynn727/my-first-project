@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Music Collection Tracker</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #121212;
+      color: #ffffff;
+      padding: 20px;
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    h1 { color: #1DB954; text-align: center; font-size: 2em; }
+    .section { background: #1e1e1e; padding: 20px; margin: 20px 0; border-radius: 8px; }
+    input, select { 
+      padding: 10px; margin: 5px; border-radius: 5px; 
+      border: none; background: #333; color: white; width: 200px;
+    }
+    button {
+      padding: 10px 20px; background: #1DB954; color: black;
+      border: none; border-radius: 5px; cursor: pointer; font-weight: bold; margin: 5px;
+    }
+    button:hover { background: #17a347; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+    th { background: #1DB954; color: black; padding: 12px; text-align: left; }
+    td { padding: 12px; border-bottom: 1px solid #333; }
+    tr:hover { background: #2a2a2a; }
+    .message { padding: 10px; border-radius: 5px; margin: 10px 0; }
+    .success { background: #1a3a1a; color: #1DB954; }
+    .error { background: #3a1a1a; color: #ff4444; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎵 Music Collection Tracker</h1>
+
+    <!-- Search -->
+    <div class="section">
+      <input type="text" id="searchInput" placeholder="Search albums or artists...">
+      <select id="genreFilter">
+        <option value="">All Genres</option>
+        <option value="Hip Hop">Hip Hop</option>
+        <option value="R&B">R&B</option>
+        <option value="Pop">Pop</option>
+        <option value="Rock">Rock</option>
+        <option value="Electronic">Electronic</option>
+      </select>
+    </div>
+
+    <!-- Add Album -->
+    <div class="section">
+      <h2>Add Album</h2>
+      <input type="text" id="newTitle" placeholder="Album title">
+      <select id="newArtist"></select>
+      <input type="number" id="newYear" placeholder="Year" style="width:80px">
+      <button onclick="addAlbum()">Add Album</button>
+      <div id="addMessage"></div>
+    </div>
+
+    <!-- Album List -->
+    <div class="section">
+      <h2>My Collection</h2>
+      <div id="albumList">Loading...</div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = 'http://127.0.0.1:3000/api';
+    let allAlbums = [];
+
+    // Load albums
+    async function loadAlbums() {
+      try {
+        const response = await fetch(`${API_URL}/albums`);
+        allAlbums = await response.json();
+        displayAlbums(allAlbums);
+      } catch (err) {
+        document.getElementById('albumList').innerHTML = '<p style="color:red">Error loading albums</p>';
+      }
+    }
+
+    // Load artists for dropdown
+    async function loadArtists() {
+      try {
+        const response = await fetch(`${API_URL}/artists`);
+        const artists = await response.json();
+        const select = document.getElementById('newArtist');
+        artists.forEach(a => {
+          select.innerHTML += `<option value="${a.artist_id}">${a.name}</option>`;
+        });
+      } catch (err) {
+        console.error('Error loading artists');
+      }
+    }
+
+    // Display albums in table
+    function displayAlbums(albums) {
+      if (albums.length === 0) {
+        document.getElementById('albumList').innerHTML = '<p>No albums found</p>';
+        return;
+      }
+      let html = '<table>';
+      html += '<tr><th>Title</th><th>Artist</th><th>Genre</th><th>Year</th><th>Rating</th><th>Status</th><th>Actions</th></tr>';
+      albums.forEach(album => {
+        html += `<tr>
+          <td>${album.title}</td>
+          <td>${album.artist_name}</td>
+          <td>${album.genre_name}</td>
+          <td>${album.release_year || 'N/A'}</td>
+          <td>${album.rating || 'Unrated'}</td>
+          <td>${album.listen_status || 'N/A'}</td>
+          <td>
+            <button onclick="rateAlbum(${album.album_id})">Rate</button>
+            <button onclick="deleteAlbum(${album.album_id})" style="background:#ff4444">Delete</button>
+          </td>
+        </tr>`;
+      });
+      html += '</table>';
+      document.getElementById('albumList').innerHTML = html;
+    }
+
+    // Add album
+    async function addAlbum() {
+      const title = document.getElementById('newTitle').value;
+      const artist_id = document.getElementById('newArtist').value;
+      const release_year = document.getElementById('newYear').value;
+      if (!title) { showMessage('addMessage', 'Please enter a title!', 'error'); return; }
+      try {
+        const response = await fetch(`${API_URL}/albums`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, artist_id, release_year })
+        });
+        if (response.ok) {
+          showMessage('addMessage', 'Album added!', 'success');
+          document.getElementById('newTitle').value = '';
+          loadAlbums();
+        }
+      } catch (err) {
+        showMessage('addMessage', 'Error adding album', 'error');
+      }
+    }
+
+    // Rate album
+    async function rateAlbum(id) {
+      const rating = prompt('Enter rating (1-10):');
+      const status = prompt('Enter status (want to listen / listening / completed):');
+      try {
+        const response = await fetch(`${API_URL}/albums/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ rating: parseInt(rating), listen_status: status })
+        });
+        if (response.ok) loadAlbums();
+      } catch (err) {
+        alert('Error updating album');
+      }
+    }
+
+    // Delete album
+    async function deleteAlbum(id) {
+      if (!confirm('Delete this album?')) return;
+      try {
+        const response = await fetch(`${API_URL}/albums/${id}`, { method: 'DELETE' });
+        if (response.ok) loadAlbums();
+      } catch (err) {
+        alert('Error deleting album');
+      }
+    }
+
+    // Search and filter
+    document.getElementById('searchInput').addEventListener('input', filterAlbums);
+    document.getElementById('genreFilter').addEventListener('change', filterAlbums);
+
+    function filterAlbums() {
+      const search = document.getElementById('searchInput').value.toLowerCase();
+      const genre = document.getElementById('genreFilter').value;
+      const filtered = allAlbums.filter(a => {
+        const matchSearch = a.title.toLowerCase().includes(search) || a.artist_name.toLowerCase().includes(search);
+        const matchGenre = genre === '' || a.genre_name === genre;
+        return matchSearch && matchGenre;
+      });
+      displayAlbums(filtered);
+    }
+
+    function showMessage(id, msg, type) {
+      const el = document.getElementById(id);
+      el.innerHTML = `<div class="message ${type}">${msg}</div>`;
+      setTimeout(() => el.innerHTML = '', 3000);
+    }
+
+    // Init
+    loadAlbums();
+    loadArtists();
+  </script>
+</body>
+</html>
