@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Music Collection Tracker</title>
+  <title>SPOTIFY Rank-Em</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -34,8 +34,23 @@
 </head>
 <body>
   <div class="container">
-    <h1>🎵 Music Collection Tracker</h1>
-
+    <h1><img src="https://upload.wikimedia.org/wikipedia/commons/thumb/1/19/Spotify_logo_without_text.svg/168px-Spotify_logo_without_text.svg.png" style="height:40px; vertical-align:middle; margin-right:10px"> Spotify Rank-Em</h1>
+    <div style="text-align:center; margin-bottom:20px;">
+  <button onclick="openGame()" style="background:#1DB954; border:none; cursor:pointer; display:inline-flex; align-items:center; gap:15px; padding:10px 20px; border-radius:12px;">
+    <img src="https://m.media-amazon.com/images/I/41eDgfGtIxL._SY300_SX300_QL70_FMwebp_.jpg" style="height:60px; width:60px; object-fit:cover; border-radius:8px;">
+    <span style="color:black; font-size:2em; font-weight:bold;">RANK-EM!</span>
+    <img src="https://upload.wikimedia.org/wikipedia/en/7/70/Graduation_%28album%29.jpg" style="height:60px; width:60px; object-fit:cover; border-radius:8px;">
+  </button>
+</div>
+<!-- Album of the Day -->
+<div class="section">
+  <h2 style="text-align:center;">💿 Album Showcase</h2>
+  <div style="display:flex; justify-content:center; gap:20px; flex-wrap:wrap;">
+    <div id="aotd1" style="background:#2a2a2a; padding:20px; border-radius:12px; width:280px; text-align:center;"><p>Loading...</p></div>
+    <div id="aotd2" style="background:#2a2a2a; padding:20px; border-radius:12px; width:280px; text-align:center;"><p>Loading...</p></div>
+    <div id="aotd3" style="background:#2a2a2a; padding:20px; border-radius:12px; width:280px; text-align:center;"><p>Loading...</p></div>
+  </div>
+</div>
     <!-- Search -->
     <div class="section">
       <input type="text" id="searchInput" placeholder="Search albums or artists...">
@@ -46,6 +61,8 @@
         <option value="Pop">Pop</option>
         <option value="Rock">Rock</option>
         <option value="Electronic">Electronic</option>
+        <option value="Alternative">Alternative</option>
+        <option value="Jazz">Jazz</option>
       </select>
     </div>
 
@@ -55,17 +72,51 @@
       <input type="text" id="newTitle" placeholder="Album title">
       <select id="newArtist"></select>
       <input type="number" id="newYear" placeholder="Year" style="width:80px">
+      <input type="text" id="newImage" placeholder="Cover art URL">
+      <input type="text" id="newSpotify" placeholder="Spotify link">
       <button onclick="addAlbum()">Add Album</button>
       <div id="addMessage"></div>
     </div>
 
     <!-- Album List -->
+     <div class="section">
+  <h2 style="display:flex; align-items:center; justify-content:space-between;">
+  <span onclick="toggleLeaderboard()" style="cursor:pointer;">🏆 Leaderboard <span id="leaderboardArrow">▼</span></span>
+  <button onclick="resetLeaderboard()" style="background:#ff4444; color:white; font-size:0.6em; padding:5px 12px;">Reset</button>
+</h2>
+  <div id="leaderboard">Loading...</div>
+</div>
     <div class="section">
       <h2>My Collection</h2>
       <div id="albumList">Loading...</div>
     </div>
   </div>
+<!-- Head to Head Game Modal -->
+<div id="gameModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.85); z-index:1000; justify-content:center; align-items:center;">
+  <div style="background:#1e1e1e; border-radius:16px; padding:30px; max-width:700px; width:90%; text-align:center;">
+    <h2 style="color:#1DB954; margin-bottom:20px;">⚔️ Which is better?</h2>
+    <div style="display:flex; justify-content:center; gap:30px; align-items:center;">
+      
+      <!-- Album 1 -->
+      <div id="album1" onclick="pickWinner(0)" style="cursor:pointer; flex:1; padding:15px; border-radius:12px; background:#2a2a2a; transition:0.2s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='#2a2a2a'">
+        <img id="img1" src="" style="width:150px; height:150px; object-fit:cover; border-radius:8px;">
+        <h3 id="title1" style="color:white; margin:10px 0 5px;"></h3>
+        <p id="artist1" style="color:#aaa; margin:0;"></p>
+      </div>
 
+      <span style="color:#1DB954; font-size:2em; font-weight:bold;">VS</span>
+
+      <!-- Album 2 -->
+      <div id="album2" onclick="pickWinner(1)" style="cursor:pointer; flex:1; padding:15px; border-radius:12px; background:#2a2a2a; transition:0.2s;" onmouseover="this.style.background='#333'" onmouseout="this.style.background='#2a2a2a'">
+        <img id="img2" src="" style="width:150px; height:150px; object-fit:cover; border-radius:8px;">
+        <h3 id="title2" style="color:white; margin:10px 0 5px;"></h3>
+        <p id="artist2" style="color:#aaa; margin:0;"></p>
+      </div>
+
+    </div>
+    <button onclick="closeGame()" style="margin-top:20px; background:#333; color:white; border:none; padding:10px 25px; border-radius:8px; cursor:pointer;">Close</button>
+  </div>
+</div>
   <script>
     const API_URL = 'http://127.0.0.1:3000/api';
     let allAlbums = [];
@@ -94,18 +145,51 @@
         console.error('Error loading artists');
       }
     }
+    //load and display leaderboard
+async function loadLeaderboard() {
+  try {
+    const response = await fetch(`${API_URL}/rankings`);
+    const rankings = await response.json();
+    
+    let html = '<table>';
+    html += '<tr><th>Rank</th><th>Cover</th><th>Title</th><th>Artist</th><th>Wins</th><th>Losses</th><th>Games</th></tr>';
+    
+    rankings.forEach((r, index) => {
+      html += `<tr>
+        <td>#${index + 1}</td>
+        <td><img src="${r.image_url}" style="height:50px; width:50px; object-fit:cover; border-radius:4px;"></td>
+        <td>${r.title}</td>
+        <td>${r.artist_name}</td>
+        <td style="color:#1DB954">${r.wins}</td>
+        <td style="color:#ff4444">${r.losses}</td>
+        <td>${r.total_games}</td>
+      </tr>`;
+    });
+    
+    html += '</table>';
+    document.getElementById('leaderboard').innerHTML = html;
+  } catch (err) {
+    document.getElementById('leaderboard').innerHTML = '<p style="color:red">Error loading leaderboard</p>';
+  }
+}
 
-    // Display albums in table
+    //Display albums forde table
+  
     function displayAlbums(albums) {
       if (albums.length === 0) {
         document.getElementById('albumList').innerHTML = '<p>No albums found</p>';
         return;
       }
       let html = '<table>';
-      html += '<tr><th>Title</th><th>Artist</th><th>Genre</th><th>Year</th><th>Rating</th><th>Status</th><th>Actions</th></tr>';
-      albums.forEach(album => {
+      html += '<tr><th>Cover</th><th>Title</th><th>Artist</th><th>Genre</th><th>Year</th><th>Rating</th><th>Status</th><th>Actions</th></tr>';
+      albums.forEach(async (album) => {
         html += `<tr>
-          <td>${album.title}</td>
+          <td><img src="https://wsrv.nl/?url=${encodeURIComponent(album.image_url)}&w=50&h=50" onerror="this.src='https://via.placeholder.com/50'" style="height:50px; width:50px; object-fit:cover; border-radius:4px;"></td>
+          <td>
+            ${album.spotify_url 
+              ? `<a href="${album.spotify_url}" target="_blank" style="color:#1DB954; text-decoration:none;">${album.title} 🎵</a>` 
+               : album.title}
+          </td>
           <td>${album.artist_name}</td>
           <td>${album.genre_name}</td>
           <td>${album.release_year || 'N/A'}</td>
@@ -119,19 +203,22 @@
       });
       html += '</table>';
       document.getElementById('albumList').innerHTML = html;
+  
     }
 
-    // Add album
+    //Add album
     async function addAlbum() {
       const title = document.getElementById('newTitle').value;
       const artist_id = document.getElementById('newArtist').value;
       const release_year = document.getElementById('newYear').value;
+      const image_url = document.getElementById('newImage').value;
+      const spotify_url = document.getElementById('newSpotify').value;
       if (!title) { showMessage('addMessage', 'Please enter a title!', 'error'); return; }
       try {
         const response = await fetch(`${API_URL}/albums`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ title, artist_id, release_year })
+          body: JSON.stringify({ title, artist_id, release_year, image_url, spotify_url })
         });
         if (response.ok) {
           showMessage('addMessage', 'Album added!', 'success');
@@ -143,21 +230,38 @@
       }
     }
 
-    // Rate album
-    async function rateAlbum(id) {
-      const rating = prompt('Enter rating (1-10):');
-      const status = prompt('Enter status (want to listen / listening / completed):');
-      try {
-        const response = await fetch(`${API_URL}/albums/${id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ rating: parseInt(rating), listen_status: status })
-        });
-        if (response.ok) loadAlbums();
-      } catch (err) {
-        alert('Error updating album');
-      }
-    }
+  //Rate album //
+  async function rateAlbum(id) {
+  const rating = prompt('Enter rating (1-10):');
+  
+  // Show numbered options instead of typing the whole thing
+  const statusChoice = prompt('Enter status:\n1 = want to listen\n2 = listening\n3 = completed');
+  
+  // Convert number to the actual status string
+  const statusMap = {
+    '1': 'want to listen',
+    '2': 'listening', 
+    '3': 'completed'
+  };
+  const listen_status = statusMap[statusChoice];
+
+  // If they didn't pick 1, 2, or 3, cancel
+  if (!listen_status) {
+    alert('Invalid choice! Please enter 1, 2, or 3');
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_URL}/albums/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: parseInt(rating), listen_status })
+    });
+    if (response.ok) loadAlbums();
+  } catch (err) {
+    alert('Error updating album');
+  }
+}
 
     // Delete album
     async function deleteAlbum(id) {
@@ -170,7 +274,7 @@
       }
     }
 
-    // Search and filter
+    //search aand filter
     document.getElementById('searchInput').addEventListener('input', filterAlbums);
     document.getElementById('genreFilter').addEventListener('change', filterAlbums);
 
@@ -190,10 +294,117 @@
       el.innerHTML = `<div class="message ${type}">${msg}</div>`;
       setTimeout(() => el.innerHTML = '', 3000);
     }
+    //open game
+function openGame() {
+  document.getElementById('gameModal').style.display = 'flex';
+  loadNewMatchup();
+}
+
+//closes the game modal
+function closeGame() {
+  document.getElementById('gameModal').style.display = 'none';
+}
+
+//picks 2 random albums and displays them
+function loadNewMatchup() {
+  if (allAlbums.length < 2) return;
+  
+  //pick 2 different random albums
+  const idx1 = Math.floor(Math.random() * allAlbums.length);
+  let idx2 = Math.floor(Math.random() * allAlbums.length);
+  while (idx2 === idx1) {
+    idx2 = Math.floor(Math.random() * allAlbums.length);
+  }
+
+  //store current matchup globally
+  window.currentMatchup = [allAlbums[idx1], allAlbums[idx2]];
+
+  //display album 1
+  document.getElementById('img1').src = allAlbums[idx1].image_url;
+  document.getElementById('title1').innerText = allAlbums[idx1].title;
+  document.getElementById('artist1').innerText = allAlbums[idx1].artist_name;
+
+  //display album 2
+  document.getElementById('img2').src = allAlbums[idx2].image_url;
+  document.getElementById('title2').innerText = allAlbums[idx2].title;
+  document.getElementById('artist2').innerText = allAlbums[idx2].artist_name;
+}
+
+//select album
+async function pickWinner(choice) {
+  const winner = window.currentMatchup[choice];
+  const loser = window.currentMatchup[choice === 0 ? 1 : 0];
+
+  //update winner
+  await fetch(`${API_URL}/rankings/${winner.album_id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ result: 'win' })
+  });
+
+  await fetch(`${API_URL}/rankings/${loser.album_id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ result: 'loss' })
+  });
+
+  //auto load new match
+  loadNewMatchup();
+  loadLeaderboard();
+}
+function toggleLeaderboard() {
+  const lb = document.getElementById('leaderboard');
+  const arrow = document.getElementById('leaderboardArrow');
+  if (lb.style.display === 'none') {
+    lb.style.display = 'block';
+    arrow.innerText = '▼';
+  } else {
+    lb.style.display = 'none';
+    arrow.innerText = '▶';
+  }
+}
+// Loads a weighted random album of the day
+async function loadAlbumOfTheDay() {
+  const usedIds = []; // track already shown albums
+  for (let i = 1; i <= 3; i++) {
+    try {
+      let album;
+      // keep fetching until we get an album we haven't shown yet
+      do {
+        const response = await fetch(`${API_URL}/album-of-the-day`);
+        album = await response.json();
+      } while (usedIds.includes(album.album_id));
+      
+      usedIds.push(album.album_id); // mark this album as used
+      document.getElementById(`aotd${i}`).innerHTML = `
+        <img src="https://wsrv.nl/?url=${encodeURIComponent(album.image_url)}&w=150&h=150" 
+             style="width:150px; height:150px; object-fit:cover; border-radius:8px;">
+        <h3 style="color:#1DB954; margin:10px 0 5px; font-size:0.9em;">
+          ${album.spotify_url 
+            ? `<a href="${album.spotify_url}" target="_blank" style="color:#1DB954; text-decoration:none;">${album.title} 🎵</a>` 
+            : album.title}
+        </h3>
+        <p style="color:#aaa; margin:0; font-size:0.85em;">${album.artist_name}</p>
+        <p style="color:#555; margin:5px 0 10px; font-size:0.8em;">${album.genre_name}</p>
+        <button onclick="rateAlbum(${album.album_id})" style="font-size:0.8em; padding:6px 12px;">Rate</button>
+      `;
+    } catch (err) {
+      document.getElementById(`aotd${i}`).innerHTML = '<p style="color:red">Error</p>';
+    }
+  }
+}
+
+async function resetLeaderboard() {
+  if (!confirm('Reset all rankings?')) return;
+  await fetch(`${API_URL}/rankings/reset`, { method: 'PUT' });
+  loadLeaderboard();
+}
 
     // Init
     loadAlbums();
     loadArtists();
+    loadLeaderboard();
+    loadAlbumOfTheDay();
   </script>
 </body>
 </html>
